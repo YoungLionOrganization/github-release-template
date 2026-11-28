@@ -7,6 +7,7 @@ add_executable(younglion-example src/main.cpp)
 target_compile_features(younglion-example PRIVATE cxx_std_17)
 set_property(TARGET younglion-example PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 install(TARGETS younglion-example RUNTIME DESTINATION bin)
+install(FILES LICENSE DESTINATION .)
 
 include(CTest)
 if(BUILD_TESTING)
