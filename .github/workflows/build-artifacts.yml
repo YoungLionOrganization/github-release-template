@@ -1,0 +1,51 @@
+name: Build Release Artifacts
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    outputs:
+      prefix: ${{ steps.release.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate release metadata
+        id: release
+        run: python3 releases/release.py metadata --check-branch >> "$GITHUB_OUTPUT"
+      - name: Package source
+        env:
+          PREFIX: ${{ steps.release.outputs.prefix }}
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix="$PREFIX/" --output="dist/$PREFIX-source.zip" HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-source
+          path: dist/
+          if-no-files-found: error
+  platform:
+    needs: candidate
+    uses: ./.github/workflows/platform-build.yml
+    with:
+      package: true
+      prefix: ${{ needs.candidate.outputs.prefix }}
+  aggregate:
+    needs: [candidate, platform]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: incoming
+      - run: python3 releases/release.py collect incoming candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: candidate/
+          if-no-files-found: error

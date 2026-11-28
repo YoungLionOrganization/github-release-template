@@ -1,0 +1,50 @@
+name: Publish Release
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build Release Artifacts run ID for this commit
+        required: true
+        type: string
+      mode:
+        description: Validate or publish
+        type: choice
+        default: validate
+        options: [validate, publish]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: release-publication
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify candidate and release gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          RELEASE_MODE: ${{ inputs.mode }}
+        run: python3 releases/release.py preflight candidate
+  publish:
+    if: inputs.mode == 'publish'
+    needs: preflight
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Revalidate, upload and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          RELEASE_MODE: ${{ inputs.mode }}
+        run: python3 releases/release.py publish candidate

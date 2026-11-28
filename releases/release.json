@@ -1,0 +1,10 @@
+{
+  "name": "younglion-example",
+  "version": "0.1.0",
+  "tag": "v0.1.0",
+  "title": "YoungLion Example v0.1.0",
+  "branch": "main",
+  "notes": "notes/v0.1.0.md",
+  "prerelease": false,
+  "publishers": []
+}

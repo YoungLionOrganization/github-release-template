@@ -1,0 +1,56 @@
+name: Platform build
+on:
+  workflow_call:
+    inputs:
+      package:
+        type: boolean
+        default: false
+      prefix:
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x64, runner: ubuntu-24.04, arch: X64}
+          - {target: linux-arm64, runner: ubuntu-24.04-arm, arch: ARM64}
+          - {target: windows-x64, runner: windows-2022, arch: X64, cmake_arch: x64, generator: 'Visual Studio 17 2022'}
+          - {target: windows-arm64, runner: windows-11-vs2026-arm, arch: ARM64, cmake_arch: ARM64, generator: 'Visual Studio 18 2026'}
+          - {target: macos-x64, runner: macos-15-intel, arch: X64}
+          - {target: macos-arm64, runner: macos-15, arch: ARM64}
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check runner architecture
+        shell: bash
+        env:
+          ACTUAL_ARCH: ${{ runner.arch }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: test "$ACTUAL_ARCH" = "$EXPECTED_ARCH"
+      - if: runner.os == 'Windows'
+        run: cmake -S . -B build -G "${{ matrix.generator }}" -A ${{ matrix.cmake_arch }} -DBUILD_TESTING=ON
+      - if: runner.os != 'Windows'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+      - run: cmake --build build --config Release --parallel 2
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package executable
+        if: inputs.package
+        shell: bash
+        working-directory: build
+        env:
+          PACKAGE_NAME: ${{ inputs.prefix }}-${{ matrix.target }}
+        run: cpack -G ZIP -C Release -B ../dist -D "CPACK_PACKAGE_FILE_NAME=$PACKAGE_NAME"
+      - if: inputs.package
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.target }}
+          path: dist/${{ inputs.prefix }}-${{ matrix.target }}.zip
+          if-no-files-found: error
