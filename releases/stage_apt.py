@@ -59,16 +59,16 @@ def indexes(snapshot, distribution, suite):
             with gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=0) as gzip_output:
                 shutil.copyfileobj(source, gzip_output)
         paths.extend((raw, compressed))
-    with (distribution / "Release").open("wb") as stream:
-        run(
-            "apt-ftparchive", "-o", "APT::FTPArchive::Release::Origin=YoungLion",
-            "-o", f"APT::FTPArchive::Release::Suite={suite}",
-            "-o", f"APT::FTPArchive::Release::Codename={suite}",
-            "-o", f"APT::FTPArchive::Release::Architectures={' '.join(ARCHITECTURES)}",
-            "-o", "APT::FTPArchive::Release::Components=main",
-            "-o", "APT::FTPArchive::Release::Acquire-By-Hash=yes",
-            "release", distribution, stdout=stream,
-        )
+    release = run(
+        "apt-ftparchive", "-o", "APT::FTPArchive::Release::Origin=YoungLion",
+        "-o", f"APT::FTPArchive::Release::Suite={suite}",
+        "-o", f"APT::FTPArchive::Release::Codename={suite}",
+        "-o", f"APT::FTPArchive::Release::Architectures={' '.join(ARCHITECTURES)}",
+        "-o", "APT::FTPArchive::Release::Components=main",
+        "-o", "APT::FTPArchive::Release::Acquire-By-Hash=yes",
+        "release", distribution,
+    )
+    (distribution / "Release").write_bytes(release)
     for path in paths:
         for algorithm in ("SHA256", "SHA512"):
             with path.open("rb") as stream:

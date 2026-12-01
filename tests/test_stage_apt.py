@@ -57,6 +57,7 @@ class AptStagingTest(unittest.TestCase):
             distro = second / "dists/stable"
             release = distro / "Release"
             self.assertIn("Acquire-By-Hash: yes", release.read_text())
+            self.assertNotRegex(release.read_text(), r"(?m)^ +[a-f0-9]+ +[0-9]+ +Release$")
             trust = root / "test-key.gpg"
             self.run_tool(*gpg, "--output", str(trust), "--export", fingerprint)
             self.run_tool("gpgv", "--keyring", str(trust), str(distro / "InRelease"))
