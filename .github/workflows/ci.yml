@@ -16,5 +16,6 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 releases/release.py metadata
+      - run: python3 -m unittest discover -s tests
   test:
     uses: ./.github/workflows/platform-build.yml

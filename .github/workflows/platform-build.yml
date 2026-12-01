@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {target: linux-x64, runner: ubuntu-24.04, arch: X64}
-          - {target: linux-arm64, runner: ubuntu-24.04-arm, arch: ARM64}
+          - {target: linux-x64, runner: ubuntu-24.04, arch: X64, linux_arch: x86_64}
+          - {target: linux-arm64, runner: ubuntu-24.04-arm, arch: ARM64, linux_arch: aarch64}
           - {target: windows-x64, runner: windows-2022, arch: X64, cmake_arch: x64, generator: 'Visual Studio 17 2022'}
           - {target: windows-arm64, runner: windows-11-vs2026-arm, arch: ARM64, cmake_arch: ARM64, generator: 'Visual Studio 18 2026'}
           - {target: macos-x64, runner: macos-15-intel, arch: X64}
@@ -48,6 +48,14 @@ jobs:
         env:
           PACKAGE_NAME: ${{ inputs.prefix }}-${{ matrix.target }}
         run: cpack -G ZIP -C Release -B ../dist -D "CPACK_PACKAGE_FILE_NAME=$PACKAGE_NAME"
+      - name: Validate Linux ZIP architecture
+        if: inputs.package && runner.os == 'Linux'
+        uses: ./.github/actions/linux-package-validation
+        with:
+          package: dist/${{ inputs.prefix }}-${{ matrix.target }}.zip
+          format: zip
+          architecture: ${{ matrix.linux_arch }}
+          zip-executable: ${{ inputs.prefix }}-${{ matrix.target }}/bin/younglion-example
       - if: inputs.package
         uses: actions/upload-artifact@v4
         with:

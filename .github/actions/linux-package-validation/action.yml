@@ -1,0 +1,32 @@
+name: Validate Linux package architecture
+description: Check the embedded Linux package architecture without extracting the payload to disk.
+inputs:
+  package:
+    description: Path to a single package
+    required: true
+  format:
+    description: zip, deb, rpm, arch, or apk (APK v2)
+    required: true
+  architecture:
+    description: x86_64 or aarch64
+    required: true
+  zip-executable:
+    description: Exact path to the ELF member inside a ZIP archive
+    required: false
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        PACKAGE: ${{ inputs.package }}
+        PACKAGE_FORMAT: ${{ inputs.format }}
+        ARCHITECTURE: ${{ inputs.architecture }}
+        ZIP_EXECUTABLE: ${{ inputs.zip-executable }}
+      run: |
+        args=()
+        if [[ -n "$ZIP_EXECUTABLE" ]]; then
+          args+=(--zip-executable "$ZIP_EXECUTABLE")
+        fi
+        python3 "$ACTION_PATH/validate.py" --format "$PACKAGE_FORMAT" \
+          --architecture "$ARCHITECTURE" "${args[@]}" -- "$PACKAGE"

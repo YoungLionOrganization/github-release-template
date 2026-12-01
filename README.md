@@ -44,3 +44,17 @@ The [LeoMiniGames release operator guide](https://github.com/YoungLionOrganizati
 ## License
 
 The template and sample are available under the [MIT License](LICENSE). Keep the copyright and license notices when redistributing copies or substantial portions. The included CMake packaging step ships the license with the example executable.
+
+## Linux package architecture checks
+
+The composite action at `.github/actions/linux-package-validation` accepts a
+single package path, its format, and the expected Linux architecture
+(`x86_64` or `aarch64`). For a ZIP archive, pass the exact member path of
+its 64-bit Linux executable. For DEB, RPM, Arch, and APK v2, the action checks
+the architecture recorded inside the package. DEB needs `dpkg-deb`, RPM
+needs `rpm`, and Arch needs `bsdtar`. APK v2 and ZIP need Python 3 only.
+
+Call this action from a build job before uploading artifacts. Cross-repository
+callers should pin the action to a verified commit SHA. Keep application smoke
+tests and signing or repository verification in their respective jobs. No
+publication credentials are needed for the architecture check.
