@@ -16,6 +16,10 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 releases/release.py metadata
+      - name: Install APT repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev
       - run: python3 -m unittest discover -s tests
   test:
     uses: ./.github/workflows/platform-build.yml

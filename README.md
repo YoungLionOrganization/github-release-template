@@ -58,3 +58,27 @@ Call this action from a build job before uploading artifacts. Cross-repository
 callers should pin the action to a verified commit SHA. Keep application smoke
 tests and signing or repository verification in their respective jobs. No
 publication credentials are needed for the architecture check.
+
+## Stage a signed APT snapshot locally
+
+Run `python3 releases/stage_apt.py --help` for the staging interface.
+The tool requires Python 3.11+, `dpkg-dev`, `apt-utils`, GnuPG, and
+`gpgv`. Supply a complete pool of standard-named `.deb` files, including
+any versions you want to retain, and use a new output directory. Use a
+separate suite per distribution release and channel. The snapshot contains
+a `main` component with amd64 and arm64 indexes and includes architecture-independent
+packages in each index. Package build and installation tests remain specific
+to the target distribution.
+
+Pass the full signing fingerprint and an isolated GnuPG home with the
+corresponding key available to its agent. For a dry-run, create a temporary
+test key. The tool exports the matching public key to a temporary keyring
+and verifies both signed metadata forms before returning the snapshot.
+It writes only package files and public repository metadata to the output.
+
+For a future object-store publisher, upload immutable pool objects and
+`by-hash` indexes before switching the signed `InRelease` clients use. Retain
+previous hash paths and pool objects while older signed metadata can still
+be cached. Use generation-specific backups to recover the previous signed
+metadata. The staging command makes no network calls and does not update
+the live package repository.
