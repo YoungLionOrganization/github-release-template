@@ -98,3 +98,18 @@ the shared publishing lock, and conditionally replace `InRelease` last.
 This upload plan targets clients that use the signed `InRelease` and APT
 by-hash indexes. The detached signature and `Release` remain available in
 the local snapshot. [R2 conditional operations](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)
+
+## Stage a signed Pacman snapshot locally
+
+Run `python3 releases/stage_pacman.py --help` with Python 3, `bsdtar`,
+`repo-add`, GnuPG, and `gpgv`. Supply one architecture's complete unsigned
+`.pkg.tar.zst` pool and a new output directory. The command checks the
+embedded metadata, adds detached signatures to each package, and verifies
+the signed package database and file index. Previous versions stay in the
+snapshot. The Pacman database lists the latest version of each package.
+
+The generated `.db`, `.files`, and their signatures are regular files.
+Publish package objects first. A live publisher needs a strategy for
+switching the database and its detached signature together or for keeping
+clients on a previous generation during the switch. The staging command
+uses a local keyring and keeps the key out of the snapshot.
