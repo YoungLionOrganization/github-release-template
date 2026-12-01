@@ -1,4 +1,5 @@
 import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -65,6 +66,21 @@ class AptStagingTest(unittest.TestCase):
             package_list = distro / "main/binary-amd64/Packages.gz"
             digest = hashlib.sha256(package_list.read_bytes()).hexdigest()
             self.assertEqual(package_list.read_bytes(), (package_list.parent / "by-hash/SHA256" / digest).read_bytes())
+            planner = (sys.executable, str(SCRIPT.with_name("plan_apt_publish.py")),
+                       "--snapshot", str(second), "--suite", "stable", "--namespace", "debian-13",
+                       "--trusted-keyring", str(trust))
+            plan = json.loads(self.run_tool(*planner))["operations"]
+            self.assertEqual(plan[-1]["key"], "apt/debian-13/dists/stable/InRelease")
+            self.assertIn("if-match", plan[-1]["precondition"])
+            self.assertTrue(any(item["key"].endswith("/pool/" + old.name) for item in plan))
+            phase_order = {"immutable": 0, "index": 1, "release": 2}
+            phases = [phase_order[item["phase"]] for item in plan]
+            self.assertEqual(phases, sorted(phases))
+            self.assertFalse(any(item["key"].endswith(("/Release", "/Release.gpg")) for item in plan))
+            (second / "pool" / old.name).write_bytes(b"tampered")
+            rejected = subprocess.run(planner, capture_output=True, text=True)
+            self.assertEqual(rejected.returncode, 1)
+            self.assertIn("SHA-256 or size mismatch", rejected.stderr)
             build_package("3.0", "amd64", "arm64")
             bad = root / "bad"
             result = subprocess.run((*command, "--output", str(bad)), capture_output=True, text=True)

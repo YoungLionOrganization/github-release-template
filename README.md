@@ -82,3 +82,19 @@ previous hash paths and pool objects while older signed metadata can still
 be cached. Use generation-specific backups to recover the previous signed
 metadata. The staging command makes no network calls and does not update
 the live package repository.
+
+### Review the R2 upload order
+
+Run `python3 releases/plan_apt_publish.py --help` to generate a JSON
+dry-run from an APT snapshot. Provide the approved APT public keyring,
+the distribution namespace (for example, `debian-13`), and the signed suite
+name. The plan validates `InRelease`, the advertised SHA-256 and SHA-512
+index hashes, their by-hash copies, and the DEB digests before producing
+any upload instructions.
+
+An executor must use the recorded object preconditions. Create immutable
+keys first, compare their bytes on conflicts, update mutable indexes under
+the shared publishing lock, and conditionally replace `InRelease` last.
+This upload plan targets clients that use the signed `InRelease` and APT
+by-hash indexes. The detached signature and `Release` remain available in
+the local snapshot. [R2 conditional operations](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)
