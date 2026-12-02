@@ -49,10 +49,12 @@ The template and sample are available under the [MIT License](LICENSE). Keep the
 
 The composite action at `.github/actions/linux-package-validation` accepts a
 single package path, its format, and the expected Linux architecture
-(`x86_64` or `aarch64`). For a ZIP archive, pass the exact member path of
-its 64-bit Linux executable. For DEB, RPM, Arch, and APK v2, the action checks
-the architecture recorded inside the package. DEB needs `dpkg-deb`, RPM
-needs `rpm`, and Arch needs `bsdtar`. APK v2 and ZIP need Python 3 only.
+(`x86_64` or `aarch64`). For ZIP, TAR.GZ, and TAR.ZST, pass the exact member
+path of the 64-bit Linux executable as `archive-executable`. For AppImage,
+the action checks the type 2 marker and embedded ELF architecture. For DEB,
+RPM, Arch, and APK v2, it checks the architecture recorded inside the package.
+DEB needs `dpkg-deb`, RPM needs `rpm`, Arch needs `bsdtar`, and TAR.ZST needs
+`zstd`. The other formats need Python 3 only.
 
 Call this action from a build job before uploading artifacts. Cross-repository
 callers should pin the action to a verified commit SHA. Keep application smoke

@@ -3,6 +3,8 @@
 import argparse
 import gzip
 from pathlib import Path
+import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -21,12 +23,49 @@ def validate_zip(path, executable, architecture):
             raise ValueError(f"Expected one regular ZIP member at {executable}")
         with package.open(members[0]) as binary:
             header = binary.read(64)
+    validate_elf(header, architecture)
+
+
+def validate_elf(header, architecture):
     if len(header) != 64 or header[:7] != b"\x7fELF\x02\x01\x01":
         raise ValueError("Expected a 64-bit little-endian ELF executable")
     if int.from_bytes(header[16:18], "little") not in {2, 3}:
         raise ValueError("Expected an ELF executable or position-independent executable")
     if int.from_bytes(header[18:20], "little") != MACHINE[architecture]:
         raise ValueError(f"ELF machine does not match {architecture}")
+
+
+def validate_tar(stream, executable, architecture, mode="r|gz"):
+    header = None
+    with tarfile.open(fileobj=stream, mode=mode) as package:
+        for member in package:
+            if member.name != executable:
+                continue
+            if header is not None or not member.isfile():
+                raise ValueError(f"Expected one regular tar member at {executable}")
+            with package.extractfile(member) as binary:
+                header = binary.read(64)
+    if header is None:
+        raise ValueError(f"Expected one regular tar member at {executable}")
+    validate_elf(header, architecture)
+
+
+def validate_zstd_tar(path, executable, architecture):
+    with subprocess.Popen(("zstd", "-d", "--stdout", "--", path), stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as decoder:
+        validate_tar(decoder.stdout, executable, architecture, mode="r|")
+        with open(os.devnull, "wb") as discard:
+            shutil.copyfileobj(decoder.stdout, discard)
+        if decoder.wait():
+            raise ValueError("Could not decompress TAR.ZST archive")
+
+
+def validate_appimage(path, architecture):
+    with path.open("rb") as binary:
+        header = binary.read(64)
+    if header[8:11] != b"AI\x02":
+        raise ValueError("Expected AppImage type 2 magic")
+    validate_elf(header, architecture)
 
 
 def pkginfo_arch(metadata):
@@ -82,20 +121,28 @@ def validate_native(path, package_format, architecture):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
-    parser.add_argument("--format", required=True, choices=("zip", "deb", "rpm", "arch", "apk"))
+    parser.add_argument("--format", required=True, choices=("zip", "tar-gz", "tar-zst", "appimage", "deb", "rpm", "arch", "apk"))
     parser.add_argument("--architecture", required=True, choices=MACHINE)
-    parser.add_argument("--zip-executable", help="exact ZIP member path for the ELF executable")
+    parser.add_argument("--archive-executable", "--zip-executable", help="exact archive member path for the ELF executable")
     args = parser.parse_args()
-    if (args.format == "zip") != bool(args.zip_executable):
-        parser.error("--zip-executable is required only for ZIP packages")
+    if (args.format in {"zip", "tar-gz", "tar-zst"}) != bool(args.archive_executable):
+        parser.error("--archive-executable is required only for ZIP or tar packages")
     path = args.package.absolute()
     try:
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:
             raise ValueError(f"Expected a nonempty regular package: {path}")
-        if args.format == "zip":
-            validate_zip(path, args.zip_executable, args.architecture)
-        else:
-            validate_native(path, args.format, args.architecture)
+        match args.format:
+            case "zip":
+                validate_zip(path, args.archive_executable, args.architecture)
+            case "tar-gz":
+                with path.open("rb") as stream:
+                    validate_tar(stream, args.archive_executable, args.architecture)
+            case "tar-zst":
+                validate_zstd_tar(path, args.archive_executable, args.architecture)
+            case "appimage":
+                validate_appimage(path, args.architecture)
+            case _:
+                validate_native(path, args.format, args.architecture)
     except (OSError, EOFError, ValueError, subprocess.SubprocessError, tarfile.TarError, zipfile.BadZipFile) as error:
         sys.exit(f"Linux package validation failed: {error}")
     print(f"Verified {args.format} architecture {args.architecture} for {path.name}")

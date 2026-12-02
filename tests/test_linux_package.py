@@ -85,3 +85,40 @@ class LinuxPackageTest(unittest.TestCase):
         validator.validate_native(package, "arch", "x86_64")
         with self.assertRaisesRegex(ValueError, "expected aarch64"):
             validator.validate_native(package, "arch", "aarch64")
+
+    def test_tar_checks_exact_binary_and_architecture(self):
+        package = self.root / "app.tar.gz"
+        header = bytearray(64)
+        header[:7] = b"\x7fELF\x02\x01\x01"
+        header[16:20] = bytes((3, 0, 62, 0))
+        package.write_bytes(gzip.compress(self.tar_member("app/bin/app", header)))
+        with package.open("rb") as contents:
+            validator.validate_tar(contents, "app/bin/app", "x86_64")
+        with package.open("rb") as contents, self.assertRaisesRegex(ValueError, "ELF machine"):
+            validator.validate_tar(contents, "app/bin/app", "aarch64")
+
+    def test_appimage_requires_type_two_magic(self):
+        package = self.root / "app.AppImage"
+        header = bytearray(64)
+        header[:7] = b"\x7fELF\x02\x01\x01"
+        header[16:20] = bytes((3, 0, 62, 0))
+        package.write_bytes(header)
+        with self.assertRaisesRegex(ValueError, "type 2"):
+            validator.validate_appimage(package, "x86_64")
+        header[8:11] = b"AI\x02"
+        package.write_bytes(header)
+        validator.validate_appimage(package, "x86_64")
+        with self.assertRaisesRegex(ValueError, "ELF machine"):
+            validator.validate_appimage(package, "aarch64")
+
+    @unittest.skipUnless(shutil.which("zstd"), "zstd is required")
+    def test_zstd_tar_checks_exact_binary(self):
+        package = self.root / "app.tar.zst"
+        header = bytearray(64)
+        header[:7] = b"\x7fELF\x02\x01\x01"
+        header[16:20] = bytes((3, 0, 183, 0))
+        package.write_bytes(subprocess.check_output(
+            ["zstd", "--quiet", "--stdout"], input=self.tar_member("app/bin/app", header)))
+        validator.validate_zstd_tar(package, "app/bin/app", "aarch64")
+        with self.assertRaisesRegex(ValueError, "Expected one regular tar member"):
+            validator.validate_zstd_tar(package, "missing", "aarch64")

@@ -5,13 +5,16 @@ inputs:
     description: Path to a single package
     required: true
   format:
-    description: zip, deb, rpm, arch, or apk (APK v2)
+    description: zip, tar-gz, tar-zst, appimage, deb, rpm, arch, or apk (APK v2)
     required: true
   architecture:
     description: x86_64 or aarch64
     required: true
+  archive-executable:
+    description: Exact path to the ELF member inside a ZIP or tar archive
+    required: false
   zip-executable:
-    description: Exact path to the ELF member inside a ZIP archive
+    description: Existing alias for archive-executable
     required: false
 runs:
   using: composite
@@ -22,11 +25,11 @@ runs:
         PACKAGE: ${{ inputs.package }}
         PACKAGE_FORMAT: ${{ inputs.format }}
         ARCHITECTURE: ${{ inputs.architecture }}
-        ZIP_EXECUTABLE: ${{ inputs.zip-executable }}
+        ARCHIVE_EXECUTABLE: ${{ inputs.archive-executable || inputs.zip-executable }}
       run: |
         args=()
-        if [[ -n "$ZIP_EXECUTABLE" ]]; then
-          args+=(--zip-executable "$ZIP_EXECUTABLE")
+        if [[ -n "$ARCHIVE_EXECUTABLE" ]]; then
+          args+=(--archive-executable "$ARCHIVE_EXECUTABLE")
         fi
         python3 "$ACTION_PATH/validate.py" --format "$PACKAGE_FORMAT" \
           --architecture "$ARCHITECTURE" "${args[@]}" -- "$PACKAGE"
