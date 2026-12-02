@@ -94,12 +94,28 @@ name. The plan validates `InRelease`, the advertised SHA-256 and SHA-512
 index hashes, their by-hash copies, and the DEB digests before producing
 any upload instructions.
 
-An executor must use the recorded object preconditions. Create immutable
-keys first, compare their bytes on conflicts, update mutable indexes under
-the shared publishing lock, and conditionally replace `InRelease` last.
-This upload plan targets clients that use the signed `InRelease` and APT
-by-hash indexes. The detached signature and `Release` remain available in
-the local snapshot. [R2 conditional operations](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)
+The upload plan targets APT clients that use signed `InRelease` and by-hash
+indexes. It creates immutable objects first and lists a single conditional
+`InRelease` update last. Unversioned package indexes and the detached
+signature remain available in the local snapshot.
+
+Run `python3 releases/apply_apt_publish.py --help` for the guarded R2
+executor. It requires boto3 with conditional PutObject support and supplies
+`R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` from the process environment.
+Use a sealed, prevalidated snapshot, the approved public keyring, and the
+current `InRelease` digest. For a new repository use `--expected-current absent`.
+Check the endpoint, bucket, distribution namespace and suite before passing
+`--apply`. Use the same arguments after a network interruption. Identical
+immutable objects are verified and reused.
+
+The executor preserves previous package digests, verifies existing indexed
+objects, backs up signed heads by SHA-256, and checks the active head after
+a conditional write. To restore a previously archived head, pass its
+digest through `--rollback-to` and the currently active digest through
+`--expected-current`. The executor verifies the archived signature and
+all referenced packages and by-hash indexes before switching the head.
+Use an isolated bucket for the integration test before any live use.
+[R2 conditional operations](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)
 
 ## Stage a signed Pacman snapshot locally
 

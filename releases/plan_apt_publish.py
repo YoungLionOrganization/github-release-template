@@ -78,7 +78,7 @@ def build_plan(root, keyring, namespace, suite):
                 if hashlib.file_digest(stream, algorithm.lower()).hexdigest() != digest or path.stat().st_size != int(size):
                     raise ValueError(f"Signed index digest or size mismatch: {index}")
             versioned = f"{relative.rsplit('/', 1)[0]}/by-hash/{algorithm}/{digest}"
-            alias = describe(root, relative, prefix, "index", "replace only while holding the publisher lock")
+            alias = describe(root, relative, prefix, "index", "local reference")
             object_entry = immutable(root, versioned, prefix)
             if (alias["sha256"], alias["size"]) != (object_entry["sha256"], object_entry["size"]):
                 raise ValueError(f"By-hash copy differs from signed index: {index}")
@@ -109,8 +109,7 @@ def build_plan(root, keyring, namespace, suite):
     return {
         "schema_version": 1,
         "operations": [*(packages[path] for path in sorted(packages)),
-                       *sorted(by_hash, key=lambda item: item["path"]),
-                       *(aliases[path] for path in sorted(aliases)), head],
+                       *sorted(by_hash, key=lambda item: item["path"]), head],
     }
 
 

@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 from pathlib import Path
 import shutil
@@ -10,6 +11,8 @@ import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "releases/stage_apt.py"
 TOOLS = ("dpkg-deb", "dpkg-scanpackages", "apt-ftparchive", "gpg", "gpgv")
+
+sys.path.insert(0, str(SCRIPT.parent))
 
 
 @unittest.skipUnless(all(shutil.which(tool) for tool in TOOLS), "APT and GPG tools required")
@@ -77,6 +80,54 @@ class AptStagingTest(unittest.TestCase):
             phases = [phase_order[item["phase"]] for item in plan]
             self.assertEqual(phases, sorted(phases))
             self.assertFalse(any(item["key"].endswith(("/Release", "/Release.gpg")) for item in plan))
+            from apply_apt_publish import apply_plan, rollback
+            from plan_apt_publish import build_plan
+
+            class MemoryStore:
+                def __init__(self):
+                    self.objects = {}
+                    self.order = []
+                    self.interrupt_head = True
+
+                def get(self, key):
+                    if key not in self.objects:
+                        return None
+                    data, etag = self.objects[key]
+                    return io.BytesIO(data), len(data), etag
+
+                def put(self, key, stream, cache, *, create=False, etag=None):
+                    if key.endswith("/InRelease") and self.interrupt_head:
+                        raise RuntimeError("interrupted")
+                    if create and key in self.objects:
+                        return False
+                    if etag is not None and self.objects.get(key, (None, None))[1] != etag:
+                        return False
+                    data = stream.read()
+                    self.objects[key] = data, hashlib.sha256(data).hexdigest()
+                    self.order.append(key)
+                    return True
+
+            store = MemoryStore()
+            first_plan = build_plan(first, trust, "debian-13", "stable")
+            second_plan = build_plan(second, trust, "debian-13", "stable")
+            head = first_plan["operations"][-1]
+            with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                apply_plan(first_plan, first, store, "absent", trust)
+            self.assertNotIn(head["key"], store.objects)
+            self.assertTrue(any(key.endswith("/pool/" + old.name) for key in store.objects))
+            store.interrupt_head = False
+            apply_plan(first_plan, first, store, "absent", trust)
+            apply_plan(second_plan, second, store, head["sha256"], trust)
+            self.assertEqual(store.order[-1], head["key"])
+            self.assertEqual(store.objects[head["key"]][0], (second / head["path"]).read_bytes())
+            before = list(store.order)
+            apply_plan(second_plan, second, store, head["sha256"], trust)
+            self.assertEqual(before, store.order)
+            with self.assertRaisesRegex(ValueError, "previous package"):
+                apply_plan(first_plan, first, store, second_plan["operations"][-1]["sha256"], trust)
+            rollback(store, "debian-13", "stable", second_plan["operations"][-1]["sha256"], head["sha256"], trust)
+            self.assertEqual(store.objects[head["key"]][0], (first / head["path"]).read_bytes())
+            self.assertTrue(any(key.endswith("/example_2.0_amd64.deb") for key in store.objects))
             (second / "pool" / old.name).write_bytes(b"tampered")
             rejected = subprocess.run(planner, capture_output=True, text=True)
             self.assertEqual(rejected.returncode, 1)
