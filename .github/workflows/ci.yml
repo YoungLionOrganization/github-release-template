@@ -23,3 +23,14 @@ jobs:
       - run: python3 -m unittest discover -s tests
   test:
     uses: ./.github/workflows/platform-build.yml
+
+  rpm-staging:
+    runs-on: ubuntu-24.04
+    container: fedora:44
+    steps:
+      - name: Install RPM repository tools
+        run: dnf install -y git python3 rpm-build rpm-sign createrepo_c gnupg2
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_stage_rpm.py -v

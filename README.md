@@ -113,3 +113,22 @@ Publish package objects first. A live publisher needs a strategy for
 switching the database and its detached signature together or for keeping
 clients on a previous generation during the switch. The staging command
 uses a local keyring and keeps the key out of the snapshot.
+
+## Stage a signed RPM snapshot locally
+
+Run `python3 releases/stage_rpm.py --help` with RPM 6, `createrepo_c`,
+GnuPG, and `gpgv`. Supply a complete pool of RPM v4 binary packages for
+one target architecture. The tool accepts noarch packages alongside
+the target's architecture. Sign with a GnuPG key supported by the target
+distribution's RPM client.
+
+Use the original signed files from the previous snapshot to preserve
+their bytes. The tool signs unsigned packages, retains packages already
+signed by the supplied key, and rejects invalid signatures. It verifies
+each RPM in an isolated key database and checks the detached signature
+for the new `repodata/repomd.xml`. The snapshot uses checksum-named gzip
+metadata and contains both old and new versions supplied in the pool.
+
+Verify package and metadata signatures through the intended distribution's
+package manager before release. The staging command creates public files on
+disk. [RPM signing reference](https://rpm.org/docs/6.0.x/man/rpmsign.1)
