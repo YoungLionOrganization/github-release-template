@@ -1,0 +1,71 @@
+name: Isolated APT R2 pilot
+on:
+  pull_request:
+    paths:
+      - .github/workflows/apt-r2-pilot.yml
+      - releases/apt_pilot.py
+      - releases/apply_apt_publish.py
+      - releases/plan_apt_publish.py
+      - releases/stage_apt.py
+      - tests/test_apt_pilot.py
+  workflow_dispatch:
+    inputs:
+      write-test-bucket:
+        description: Run against the configured isolated R2 test bucket
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    if: github.event_name == 'pull_request' || !inputs.write-test-bucket
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev
+      - run: python3 releases/apt_pilot.py --rehearse --evidence apt-pilot.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apt-pilot-rehearsal
+          path: apt-pilot.json
+          if-no-files-found: error
+  r2:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.write-test-bucket &&
+      github.repository == 'YoungLionOrganization/github-release-template' &&
+      github.ref == 'refs/heads/main'
+    environment: apt-r2-pilot
+    concurrency:
+      group: apt-r2-pilot
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev python3-venv
+          python3 -m venv "$RUNNER_TEMP/apt-r2"
+          "$RUNNER_TEMP/apt-r2/bin/pip" install 'boto3==1.44.17'
+      - name: Exercise signed APT publication on the test bucket
+        env:
+          PILOT_R2_BUCKET: ${{ vars.APT_PILOT_R2_BUCKET }}
+          PILOT_R2_ENDPOINT: ${{ vars.APT_PILOT_R2_ENDPOINT }}
+          PILOT_R2_READ_URL: ${{ vars.APT_PILOT_R2_READ_URL }}
+          PRODUCTION_R2_BUCKET: ${{ vars.R2_BUCKET_NAME }}
+          PRODUCTION_R2_READ_URL: ${{ vars.PACKAGE_REPOSITORY_URL }}
+          R2_ACCESS_KEY_ID: ${{ secrets.APT_PILOT_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.APT_PILOT_R2_SECRET_ACCESS_KEY }}
+        run: '"$RUNNER_TEMP/apt-r2/bin/python" releases/apt_pilot.py --evidence apt-pilot.json'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apt-pilot-r2
+          path: apt-pilot.json
+          if-no-files-found: error

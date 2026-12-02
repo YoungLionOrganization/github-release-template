@@ -182,6 +182,24 @@ def rollback(store, namespace, suite, expected_current, target_digest, keyring):
     activate(store, key, data, target_digest, etag, "no-cache, max-age=0")
 
 
+def connect_r2(endpoint, bucket):
+    import boto3
+    from botocore.config import Config
+
+    access_key = os.environ.get("R2_ACCESS_KEY_ID")
+    secret_key = os.environ.get("R2_SECRET_ACCESS_KEY")
+    if not access_key or not secret_key:
+        raise ValueError("The R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY credentials are required")
+    client = boto3.client(
+        "s3", endpoint_url=endpoint, region_name="auto",
+        aws_access_key_id=access_key, aws_secret_access_key=secret_key,
+        config=Config(signature_version="s3v4", request_checksum_calculation="when_required",
+                      response_checksum_validation="when_required",
+                      s3={"addressing_style": "path", "payload_signing_enabled": True}),
+    )
+    return R2(client, bucket)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     operation = parser.add_mutually_exclusive_group(required=True)
@@ -211,22 +229,9 @@ def main():
             target = args.rollback_to
             if args.expected_current == "absent" or not re.fullmatch(r"[a-f0-9]{64}", target):
                 raise ValueError("Rollback requires an existing head and the archived SHA-256")
-        import boto3
-        from botocore.config import Config
         from botocore.exceptions import BotoCoreError, ClientError
-        access_key = os.environ.get("R2_ACCESS_KEY_ID")
-        secret_key = os.environ.get("R2_SECRET_ACCESS_KEY")
-        if not access_key or not secret_key:
-            raise ValueError("The R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY credentials are required")
         try:
-            client = boto3.client(
-                "s3", endpoint_url=args.endpoint, region_name="auto",
-                aws_access_key_id=access_key, aws_secret_access_key=secret_key,
-                config=Config(signature_version="s3v4", request_checksum_calculation="when_required",
-                              response_checksum_validation="when_required",
-                              s3={"addressing_style": "path", "payload_signing_enabled": True}),
-            )
-            store = R2(client, args.bucket)
+            store = connect_r2(args.endpoint, args.bucket)
             if args.snapshot:
                 apply_plan(plan, root, store, args.expected_current, keyring)
             else:

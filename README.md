@@ -205,3 +205,30 @@ summary. It checks the resulting remote using an isolated verifier.
 The repository layout retains signed history for the selected refs.
 Application bundles and Flathub submissions have separate build and
 approval steps.
+
+## Run the isolated APT pilot
+
+The **Isolated APT R2 pilot** workflow rehearses the signed publish, retry and
+rollback against a temporary HTTP server in pull requests. It uses clean
+Debian 13 clients and verifies the InRelease digest and installed version.
+It saves the resulting SHA-256 evidence as a workflow artifact.
+
+The R2 run is manually dispatched from the central repository's default
+branch with `write-test-bucket` enabled. Configure the protected
+`apt-r2-pilot` environment with these test settings:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Variable | `APT_PILOT_R2_BUCKET` | Existing separate R2 test bucket |
+| Variable | `APT_PILOT_R2_ENDPOINT` | S3 HTTPS endpoint for the test bucket |
+| Variable | `APT_PILOT_R2_READ_URL` | HTTPS base URL serving objects from the test bucket to Debian |
+| Secret | `APT_PILOT_R2_ACCESS_KEY_ID` | S3 access key restricted to the test bucket |
+| Secret | `APT_PILOT_R2_SECRET_ACCESS_KEY` | Corresponding S3 secret |
+
+The workflow uses a fresh namespace and an ephemeral signing key per run.
+The interruption is injected after v2 objects upload and before the
+conditional InRelease write. The retry uses the same signed v2 snapshot.
+Rollback reinstates the signed v1 metadata. Both package versions remain
+available in the pilot object pool for evidence. Use the test workflow's
+result to review the separate Calendar DEB integration before preparing a
+release.
