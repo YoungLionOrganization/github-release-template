@@ -132,3 +132,21 @@ metadata and contains both old and new versions supplied in the pool.
 Verify package and metadata signatures through the intended distribution's
 package manager before release. The staging command creates public files on
 disk. [RPM signing reference](https://rpm.org/docs/6.0.x/man/rpmsign.1)
+
+## Stage a signed APK v2 index locally
+
+Run `python3 releases/stage_apk.py --help` on Alpine 3.23 with Python,
+`apk`, `abuild-sign`, and OpenSSL. Supply one architecture's complete pool
+of APK v2 files already signed by the approved RSA key. Pass the public
+key with its original `.rsa.pub` filename and its SHA-256 DER SubjectPublicKeyInfo
+fingerprint. Keep the index signing key in the protected publishing
+environment. A separate package-signing step supplies the trusted APKs.
+
+The stager verifies each package with the approved public key, rejects
+unexpected architecture or filenames, and signs and verifies APKINDEX
+with RSA256. It preserves the bytes of existing packages and places the
+index beside them under the target architecture directory.
+
+Use separate snapshots for Alpine and each NuraOS ABI. The local test
+covers sync, installation, upgrade, and removal using the Alpine client.
+The release operator must also verify the NuraOS device ABI and runtime.

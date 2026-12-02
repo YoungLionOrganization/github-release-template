@@ -34,3 +34,16 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests -p test_stage_rpm.py -v
+
+  apk-staging:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test signed APK repository with the Alpine client
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src alpine:3.23 sh -ec '
+            apk add --no-cache python3 abuild openssl
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_stage_apk.py -v
+          '
