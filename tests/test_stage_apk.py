@@ -1,6 +1,7 @@
 import gzip
 import hashlib
 import io
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -85,7 +86,8 @@ class ApkStagingTest(unittest.TestCase):
             first = root / "first"
             self.run_tool(*command, "--output", first)
             repositories.write_text(str(first) + "\n")
-            self.run_tool(*apk, "add", "--usermode", "--initdb", "--no-scripts", "younglion-apk-fixture")
+            usermode = ("--usermode",) if os.geteuid() else ()
+            self.run_tool(*apk, "add", *usermode, "--initdb", "--no-scripts", "younglion-apk-fixture")
             installed = apk_root / "usr/share/younglion-apk-version"
             self.assertEqual(installed.read_text(), "1\n")
             build(2)
