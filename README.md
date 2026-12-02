@@ -150,3 +150,25 @@ index beside them under the target architecture directory.
 Use separate snapshots for Alpine and each NuraOS ABI. The local test
 covers sync, installation, upgrade, and removal using the Alpine client.
 The release operator must also verify the NuraOS device ABI and runtime.
+
+## Verify a Linux distribution candidate centrally
+
+Run **Verify Linux distribution candidate** in the central repository.
+Dispatch this workflow in the central repository for every source. GitHub
+serializes the central runs with a single concurrency group and keeps up
+to 100 pending requests. Check the dispatch result and resubmit if that
+queue is full. [GitHub Actions concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+
+The first source profile in `releases/package-sources.json` allows the
+Calendar ARM64 APK artifact built against Alpine 3.23. The workflow
+validates the operator, repository ID, workflow path, exact main-branch
+head, successful run, GitHub ZIP digest, allowlisted members, and internal
+checksums. The receipt records the GitHub artifact and the validated
+payload digests. Producer code and archived files are never executed.
+Extend the allowlist only after checking the source's artifact contract.
+
+The job requests read-only Actions and contents permissions. If GitHub's
+default job token cannot read the source artifact, configure the optional
+`LINUX_CANDIDATE_READ_TOKEN` with Actions and contents read access limited
+to the approved source repositories. This workflow only creates a receipt.
+It does not fetch production signing secrets or write to the package bucket.
