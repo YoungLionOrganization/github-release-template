@@ -172,3 +172,18 @@ default job token cannot read the source artifact, configure the optional
 `LINUX_CANDIDATE_READ_TOKEN` with Actions and contents read access limited
 to the approved source repositories. This workflow only creates a receipt.
 It does not fetch production signing secrets or write to the package bucket.
+
+## Stage a signed Flatpak snapshot locally
+
+Use `python3 releases/stage_flatpak.py --help` with OSTree, Flatpak, and
+GnuPG. Pass a trusted local build repository and repeat `--ref` for every
+app and runtime ref to retain. Keep application IDs, branches, and
+architectures the same as those already used by the producers.
+
+The stager copies the selected refs and their parent commits into a new
+archive repository. It preserves signatures made by the approved key,
+signs the remaining commits, and generates and verifies the signed
+summary. It checks the resulting remote using an isolated verifier.
+The repository layout retains signed history for the selected refs.
+Application bundles and Flathub submissions have separate build and
+approval steps.

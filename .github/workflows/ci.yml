@@ -47,3 +47,15 @@ jobs:
             apk add --no-cache python3 abuild openssl
             PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_stage_apk.py -v
           '
+
+  flatpak-staging:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install OSTree and Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree
+      - run: python3 -m unittest discover -s tests -p test_stage_flatpak.py -v
