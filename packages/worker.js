@@ -41,7 +41,7 @@ export default {
     if (request.method === "GET" && item) {
       const kind = request.headers.get("X-YoungLion-Verification") === "1" || /github-actions|younglion-ci/i.test(request.headers.get("User-Agent") || "") ? "verification" : request.headers.has("Range") || response.status === 206 ? "range" : response.status === 200 ? "full_response" : "other";
       try {
-        env.DOWNLOADS.writeDataPoint({
+        env.DOWNLOADS?.writeDataPoint({
           indexes: [item.app],
           blobs: [item.app, item.version, item.format, item.arch, item.name, kind, request.cf?.country || "XX", url.pathname],
           doubles: [response.status, Number(response.headers.get("Content-Length")) || 0]
