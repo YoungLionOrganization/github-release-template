@@ -16,5 +16,46 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 releases/release.py metadata
+      - name: Install APT repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev
+      - run: python3 -m unittest discover -s tests
   test:
     uses: ./.github/workflows/platform-build.yml
+
+  rpm-staging:
+    runs-on: ubuntu-24.04
+    container: fedora:44
+    steps:
+      - name: Install RPM repository tools
+        run: dnf install -y git python3 rpm-build rpm-sign createrepo_c gnupg2
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_stage_rpm.py -v
+
+  apk-staging:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test signed APK repository with the Alpine client
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src alpine:3.23 sh -ec '
+            apk add --no-cache python3 abuild openssl
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_stage_apk.py -v
+          '
+
+  flatpak-staging:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install OSTree and Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree
+      - run: python3 -m unittest discover -s tests -p test_stage_flatpak.py -v

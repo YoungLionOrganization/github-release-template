@@ -1,0 +1,45 @@
+name: Verify Linux distribution candidate
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Allowlisted owner/repository
+        required: true
+        default: YoungLionOrganization/Calendar
+        type: string
+      run-id:
+        description: ID of a successful allowlisted build
+        required: true
+        type: string
+      source-sha:
+        description: Full SHA of the approved source branch head
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: younglion-linux-distribution
+  queue: max
+jobs:
+  intake:
+    if: github.repository == 'YoungLionOrganization/github-release-template' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify candidate without publishing
+        env:
+          GH_TOKEN: ${{ secrets.LINUX_CANDIDATE_READ_TOKEN || github.token }}
+          SOURCE_REPOSITORY: ${{ inputs.repository }}
+          BUILD_RUN_ID: ${{ inputs.run-id }}
+          SOURCE_SHA: ${{ inputs.source-sha }}
+        run: |
+          python3 releases/intake_linux.py --repository "$SOURCE_REPOSITORY" \
+            --run-id "$BUILD_RUN_ID" --source-sha "$SOURCE_SHA" > linux-candidate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-candidate-receipt
+          path: linux-candidate.json
+          if-no-files-found: error
