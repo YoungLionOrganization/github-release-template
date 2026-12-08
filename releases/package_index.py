@@ -70,6 +70,44 @@ def publish(data, path):
             command(*(base + ["get-object"] + opts + [str(previous)]))
             require(previous.read_bytes() == path.read_bytes(), "Existing release index differs")
     print(f"Published {key}")
+    # Non-semver component tags keep immutable per-tag indexes only.
+    if re.fullmatch(r"v[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}", data["tag"]):
+        publish_latest(base, opts[:-2], data, path)
+
+
+def version(tag):
+    require(re.fullmatch(r"v[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}", tag), "Invalid version")
+    return tuple(int(part) for part in tag[1:].split("."))
+
+
+def publish_latest(base, common, data, path):
+    key = f"store/catalog/{data['repository'].lower()}/latest.json"
+    opts = common + ["--key", key]
+    with tempfile.TemporaryDirectory() as directory:
+        previous = Path(directory) / "previous.json"
+        result = subprocess.run(base + ["get-object"] + opts + [str(previous)],
+                                capture_output=True, text=True)
+        if result.returncode:
+            require(re.search(r"\\((?:404|NotFound|NoSuchKey)\\)", result.stderr), "Cannot read latest index")
+            condition = ["--if-none-match", "*"]
+        else:
+            current = json.loads(result.stdout)
+            old = json.loads(previous.read_text(encoding="utf-8"))
+            require(old.get("schema") == 1 and old.get("repository") == data["repository"],
+                    "Unexpected latest index")
+            if version(old["tag"]) > version(data["tag"]):
+                print("Latest index already points to a newer release")
+                return
+            if version(old["tag"]) == version(data["tag"]):
+                require(previous.read_bytes() == path.read_bytes(), "Latest release identity differs")
+                return
+            condition = ["--if-match", current["ETag"]]
+        result = subprocess.run(base + ["put-object"] + opts + ["--body", str(path)] +
+                                condition + ["--content-type", "application/json",
+                                             "--cache-control", "no-cache"],
+                                capture_output=True, text=True)
+        require(result.returncode == 0, "Latest index changed concurrently or upload failed; retry")
+        print(f"Published {key}")
 
 
 def main():
