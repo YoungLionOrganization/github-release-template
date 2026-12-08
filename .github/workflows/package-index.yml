@@ -1,0 +1,56 @@
+name: Index published packages
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      publish:
+        type: boolean
+        default: false
+    secrets:
+      R2_ACCESS_KEY_ID:
+        required: false
+      R2_SECRET_ACCESS_KEY:
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: package-index-${{ github.repository }}-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  index:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: YoungLionOrganization/github-release-template
+          ref: 663ae198e06e0300027af38352582e5588c7582b
+          persist-credentials: false
+      - name: Validate public release and generate metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 releases/package_index.py --tag "$RELEASE_TAG"
+      - name: Publish immutable metadata only
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main || test "$GITHUB_EVENT_NAME" = release
+          python3 releases/package_index.py --tag "$RELEASE_TAG" --publish
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-index
+          path: package-index.json
+          retention-days: 7
