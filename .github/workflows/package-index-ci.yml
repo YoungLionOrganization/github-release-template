@@ -1,0 +1,16 @@
+name: Package index contract tests
+on:
+  pull_request:
+    paths: ['releases/package_index.py', 'releases/test_package_index.py', '.github/workflows/package-index*.yml']
+  push:
+    paths: ['releases/package_index.py', 'releases/test_package_index.py', '.github/workflows/package-index*.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s releases -p test_package_index.py
