@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: YoungLionOrganization/github-release-template
-          ref: 663ae198e06e0300027af38352582e5588c7582b
+          ref: 3af5dba80a7cd10deb66333ffc463fa59aee0b48
           persist-credentials: false
       - name: Validate public release and generate metadata
         env:

@@ -15,6 +15,14 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(result["files"][0], {"name": "example.zip", "size": 123, "sha256": "a" * 64,
                          "url": ASSET["browser_download_url"], "provider": "github"})
 
+    def test_accepts_only_full_git_object_ids(self):
+        for size in (40, 64):
+            commit = "a" * size
+            self.assertEqual(manifest(REPO, TAG, RELEASE, [ASSET], commit)["release_commit"], commit)
+        for commit in ("a" * 39, "a" * 41, "a" * 63, "a" * 65, "z" * 64):
+            with self.assertRaisesRegex(ValueError, "Invalid release commit"):
+                manifest(REPO, TAG, RELEASE, [ASSET], commit)
+
     def test_rejects_unverified_or_misrouted_assets(self):
         for patch in ({"digest": None}, {"size": 0}, {"state": "new"}, {"name": "../file"},
                       {"browser_download_url": "https://other.example/example.zip"}):
