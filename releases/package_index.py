@@ -30,7 +30,7 @@ def manifest(repository, tag, release, assets, commit):
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", tag), "Invalid tag")
     require(release["tag_name"] == tag and not release["draft"] and not release["prerelease"]
             and release["published_at"], "Expected published stable release")
-    require(re.fullmatch(r"[0-9a-f]{40}", commit), "Invalid release commit")
+    require(re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", commit), "Invalid release commit")
     require(0 < len(assets) <= 1000, "Unexpected release asset count")
     seen = set()
     files = []
